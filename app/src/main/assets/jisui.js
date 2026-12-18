@@ -82,7 +82,46 @@ window.DSJisui=(()=>{
    const path=src.includes('/')?(dir+src).replace(/(^|\/)\.\//g,'$1'):(all().find(n=>n===src||n.endsWith('/'+src))||src);
    const url=N().jisuiImage?.(c.localName+SEP+path);if(!url)return;
    const im=document.createElement('img');im.className='md-figure';im.alt=span.textContent.replace(/^［画像：|］$/g,'');im.loading='lazy';im.src=url;span.replaceWith(im);});
+  figureNav(b,c);
  };
+
+ /* ---------- 1.1.6 挿絵送り: jump picture to picture (and across chapters) to skim a book by its figures ---------- */
+ const FIG=/!\[\[[^\]]+\.(?:png|jpe?g|gif|webp|svg|bmp)(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\([^)]+\)/i;
+ const figCache=new Map();
+ const chapters=c=>books.filter(x=>x.jisuiOf===c.id&&x.type==='Markdown'&&!/(^|\/)_digest\.md$/i.test(x.zipPath||'')).sort((a,b)=>String(a.zipPath).localeCompare(String(b.zipPath),'ja',{numeric:true}));
+ const hasFig=m=>{if(!figCache.has(m.localName)){let t='';try{t=N().readText(m.localName)||'';}catch(e){}figCache.set(m.localName,FIG.test(t));}return figCache.get(m.localName);};
+ let pendingFig=null;
+ function figureNav(b,c){
+  const want=pendingFig;pendingFig=null;const page=$('mdPage'),vp=page?.closest('.reader-viewport');if(!vp)return;
+  const figs=()=>[...page.querySelectorAll('img.md-figure,.md-image')];
+  const list=chapters(c),i=list.findIndex(x=>x.id===b.id);
+  const other=dir=>{for(let k=i+dir;k>=0&&k<list.length;k+=dir)if(hasFig(list[k]))return list[k];return null;};
+  if(!figs().length&&!other(1)&&!other(-1))return;
+  const top=el=>el.getBoundingClientRect().top-vp.getBoundingClientRect().top+vp.scrollTop;
+  const mark=()=>vp.scrollTop+vp.clientHeight*.25; // the picture sits a quarter down: the text before it stays in view
+  let touched=0,cur=null,curT=-1;for(const ev of ['touchstart','wheel','keydown','mousedown'])vp.addEventListener(ev,()=>{touched++;},{passive:true});
+  // The picture last jumped to, while the reader has not scrolled by hand (at the top or end of a chapter it cannot sit a quarter down).
+  const held=()=>cur&&cur.isConnected&&curT===touched?cur:null;
+  const current=()=>{const h=held(),f=figs();if(h)return f.indexOf(h);const m=mark();let k=-1;f.forEach((x,j)=>{if(top(x)<=m+8)k=j;});return k;};
+  const nav=document.createElement('div');nav.className='fig-nav';nav.id='figNav';
+  nav.innerHTML='<button id="figPrev" aria-label="前の挿絵">‹</button><span id="figCount" title="挿絵送り：挿絵とその前後だけを拾い読み"></span><button id="figNext" aria-label="次の挿絵">›</button>';
+  vp.closest('.reader').appendChild(nav);
+  const label=()=>{const n=figs().length,k=current();$('figCount').textContent=n?`挿絵 ${Math.max(k+1,0)}/${n}`:'挿絵 0';};
+  const go=el=>{cur=el;curT=touched;figs().forEach(x=>{x.loading='eager';x.classList.toggle('fig-current',x===el);});
+   const t0=touched,place=()=>{if(!el.isConnected||touched!==t0)return;vp.scrollTop=Math.max(0,top(el)-vp.clientHeight*.25);label();};place();
+   // Pictures above it may still be loading, and the reader font loads late: both move it, so place it again (unless the reader scrolled by hand).
+   const waits=figs().filter(x=>x.tagName==='IMG'&&!x.complete).map(x=>new Promise(r=>{x.addEventListener('load',r,{once:true});x.addEventListener('error',r,{once:true});}));
+   Promise.race([Promise.all([...waits,document.fonts?.ready]),new Promise(r=>setTimeout(r,1500))]).then(place);setTimeout(place,700);};
+  const jump=dir=>{const f=figs(),m=mark(),h=held();
+   const next=h?f[f.indexOf(h)+dir]:dir>0?f.find(x=>top(x)>m+8):[...f].reverse().find(x=>top(x)<m-8);
+   if(next)return go(next);
+   const o=other(dir);if(!o){toast(dir>0?'これが最後の挿絵です':'これが最初の挿絵です');return;}
+   pendingFig=dir>0?'first':'last';openLocalBook(o);};
+  $('figPrev').onclick=()=>jump(-1);$('figNext').onclick=()=>jump(1);
+  vp.addEventListener('scroll',()=>{if(!label.t)label.t=requestAnimationFrame(()=>{label.t=0;label();});},{passive:true});
+  if(want){const f=figs(),el=want==='first'?f[0]:f[f.length-1];if(el)setTimeout(()=>go(el),120);}
+  label();
+ }
 
  /* ---------- files handed to the app (Android "open with", desktop double-click / second launch) ---------- */
  const ready=fn=>{(function wait(){if(window.DSBoot&&DSBoot.readyMs!==undefined)fn();else setTimeout(wait,60);})();};

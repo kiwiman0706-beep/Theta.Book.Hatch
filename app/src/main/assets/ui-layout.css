@@ -195,3 +195,10 @@ body.app-menu-open{overflow:hidden}
 .pv-scroll{flex-direction:column;align-items:center;width:100%;padding:0}
 .pv-scroll .pv-slot{flex:0 0 auto;margin:0 auto 6px;background:#0001}
 .pv-page{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
+/* 1.1.6 挿絵送り (.jisui) */
+.fig-nav{position:absolute;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;align-items:center;gap:2px;background:rgba(31,58,44,.88);color:#fff;border-radius:999px;padding:3px;box-shadow:0 2px 10px rgba(0,0,0,.25);font-size:12px;font-weight:700}
+.fig-nav button{background:transparent;color:#fff;border:0;font-size:22px;line-height:1;width:40px;height:36px;border-radius:999px;cursor:pointer}
+.fig-nav button:active{background:rgba(255,255,255,.18)}
+.fig-nav span{padding:0 4px;white-space:nowrap}
+.md-figure.fig-current{outline:3px solid #e0a83a;outline-offset:3px}
+.reader:has(> .fig-nav){position:relative}
